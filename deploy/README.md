@@ -44,6 +44,26 @@ is an outstanding repository task.
 8. Run the closed-beta acceptance journey and record the deployed SHA and
    migration state.
 
+The API deployment workflow is defined in `.github/workflows/deploy-api.yml`.
+It runs only for reviewed commits pushed to `main`, builds the API image in
+GitHub Actions, pushes immutable SHA and `main` tags to Docker Hub, and pulls
+the reviewed SHA on the API VPS. The VPS stores its runtime `.env` outside the
+repository at `/home/ubuntu/kinetiq-api/.env`; the workflow must never upload
+or overwrite that file.
+
+Configure these GitHub Actions secrets before merging the deployment workflow:
+
+- `DOCKERHUB_USERNAME`
+- `DOCKERHUB_TOKEN` (a Docker Hub access token, never a password)
+- `VPS_HOST`
+- `VPS_USER`
+- `VPS_SSH_KEY`
+
+Create `/home/ubuntu/kinetiq-api/.env` on the VPS from the reviewed production
+configuration before the first deployment. Restrict the API VPS firewall so
+port `3000` accepts traffic only from the old VPS private address; the old
+VPS Nginx remains the public HTTPS entry point.
+
 Never deploy an arbitrary working tree or edit `main` directly on the VPS.
 Production fixes made during an incident must be committed, pushed, reviewed,
 and merged back into `dev` so Git remains authoritative.
