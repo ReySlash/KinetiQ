@@ -13,8 +13,8 @@ The product milestone remains intentionally focused: a realistic single-develope
 - Vitest, React Testing Library, Jest, Supertest, Playwright where appropriate
 - Docker, Docker Compose, Nginx, HTTPS with Certbot
 - Vercel-hosted Next.js frontend
-- Dockerized NestJS API on an Oracle Cloud VPS
-- Neon PostgreSQL
+- Dockerized NestJS API on a dedicated Oracle Cloud VPS
+- Docker PostgreSQL on a separate Oracle Cloud VPS during Neon recovery
 
 ## Repository shape
 
@@ -81,15 +81,18 @@ Exercise ratings are editorial classifications, not precise scientific measureme
 
 ## Current Status
 
-The repository is prepared for the closed-beta topology: Next.js on Vercel,
-the Dockerized NestJS API behind HTTPS on an Oracle Cloud VPS, and Neon
-PostgreSQL. Browser API calls use same-origin `/api` URLs that Vercel rewrites
-server-side to `https://api.kinetiq.reyslash.com`; the API origin remains
-independently reachable for intentionally public reference endpoints and
-enforces authentication and authorization for protected resources. The
-deployment artifacts and application slices are implemented; external
-production verification is tracked in the deployment checklist and must be
-completed before inviting beta users.
+The current recovery topology is: Next.js on Vercel, the Dockerized NestJS API
+on a new Oracle VPS, and a provisional Docker PostgreSQL database on the old
+Oracle VPS. The old VPS's Nginx terminates HTTPS and proxies privately to the
+new API VPS; the API reaches PostgreSQL over the private Oracle network.
+Browser API calls use same-origin `/api` URLs that Vercel rewrites server-side
+to `https://api.kinetiq.reyslash.com`. Neon remains the source database to
+dump when its quota is available again; the restored Neon data will replace
+the provisional database after verification.
+
+The deployment artifacts and application slices are implemented. Current
+external verification and recovery work is tracked in the deployment
+checklist.
 
 Reference-library, routine, training-program, adopted-program, workout-session,
 dashboard, and basic analytics slices are implemented. The next work is to

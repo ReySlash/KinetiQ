@@ -21,7 +21,7 @@ This roadmap prevents the final vision from expanding the first release. Each re
 - WorkoutSession records with completed sets and historical prescription snapshots
 - Initial explainable analytics derived from raw workout history
 - Responsive, accessible UI and proportionate automated tests
-- Vercel-hosted frontend plus a Dockerized Oracle Cloud VPS API, Neon PostgreSQL, HTTPS, logs, manual database safety snapshots, and rollback guidance
+- Vercel-hosted frontend plus a Dockerized API on a new Oracle VPS, provisional Docker PostgreSQL on the old Oracle VPS, HTTPS, logs, and rollback guidance; Neon restoration remains pending
 
 ### Excluded
 
@@ -56,7 +56,8 @@ Integrate Better Auth with NestJS request authentication. Add private routine CR
 ### Phase 6 — Production MVP hardening
 
 Deploy the closed beta with the Next.js frontend on Vercel, the Dockerized API
-behind Nginx/Certbot on Oracle Cloud, and Neon PostgreSQL. Accessibility checks,
+on a new Oracle VPS, Nginx/Certbot on the old Oracle VPS, and provisional Docker
+PostgreSQL on the old VPS. Accessibility checks,
 rate limiting, security headers, health checks, CI builds, and basic operational
 documentation, and deployment artifacts are implemented in the repository.
 Before beta invitations, complete monitoring, branch protection, and the

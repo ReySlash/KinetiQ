@@ -75,9 +75,9 @@ This work may begin earlier and must be complete before any shared environment e
 
 ## R9 — Production MVP baseline and hardening
 
-**Deliver:** Vercel-hosted Next.js, a Dockerized NestJS API behind Nginx on Oracle Cloud, Neon PostgreSQL, HTTPS, full CI gates, security headers/rate limits, structured logs, health checks, tracked production assets, and rollback guidance. Recurring database backups and restore operations are deferred for the small prototype beta.
+**Deliver:** Vercel-hosted Next.js, a Dockerized NestJS API on the new Oracle VPS, Nginx on the old Oracle VPS, provisional Docker PostgreSQL on the old VPS, HTTPS, full CI gates, security headers/rate limits, structured logs, health checks, tracked production assets, and rollback guidance. Neon restoration and recurring database backups remain deferred for the small prototype beta.
 
-**Acceptance:** repository implementation is complete, and the closed beta may proceed with a documented prototype-risk policy once the public HTTPS journey, operator controls, branch protection, certificate renewal, and alerting are verified. A manual Neon snapshot is taken before risky database changes. Recurring external backups, restore rehearsal, and formal RPO/RTO measurement are deferred until paid-user infrastructure is introduced.
+**Acceptance:** repository implementation is complete, and the closed beta may proceed with a documented prototype-risk policy once the public HTTPS journey, operator controls, branch protection, certificate renewal, and alerting are verified. The provisional PostgreSQL database is backed up before Neon restoration; the provisional database remains until the restored data is verified. Recurring external backups, restore rehearsal, and formal RPO/RTO measurement are deferred until paid-user infrastructure is introduced.
 
 ## Historical roadmap after the production baseline
 

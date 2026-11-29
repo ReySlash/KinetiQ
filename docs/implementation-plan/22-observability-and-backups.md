@@ -5,8 +5,9 @@
 A single developer needs enough signal to detect broken deployments and diagnose
 requests without operating a large observability platform. The current
 prototype baseline starts with API request logs, health checks, Vercel deployment
-visibility, bounded VPS logs, production-only Sentry error monitoring, and a
-manually managed Neon safety snapshot before risky database changes. Recurring
+visibility, bounded logs on two Oracle VPSs, production-only Sentry error
+monitoring, and a provisional Docker PostgreSQL database on the old VPS. Neon
+is the source database awaiting recovery from its quota limit. Recurring
 off-provider backups, restore rehearsal, and formal RPO/RTO measurement are
 deferred until paid-user infrastructure is justified.
 
@@ -24,6 +25,8 @@ Use size/time rotation at the host log driver or ship to a managed service. Set 
 - API `/api/health/ready`: database connectivity and completed critical startup state with short timeout.
 - Web `/health`: the deployed Next.js application can respond.
 - The API container uses liveness/readiness probes; Vercel owns frontend runtime health and replacement.
+- The API readiness path currently validates the private connection from the new
+  API VPS to Docker PostgreSQL on the old VPS.
 
 Object storage should be monitored through a periodic synthetic check, not every readiness probe, so provider degradation does not restart a healthy API repeatedly. Health responses expose a status and request ID, not credentials, SQL, hostnames, or detailed dependency versions.
 
@@ -68,11 +71,13 @@ and API event remain operator acceptance steps.
 
 ### PostgreSQL — current prototype policy
 
-- Neon is the production database, but the free tier currently provides only a
-  manually created safety snapshot rather than the recurring schedule required
-  for a formal RPO. Take that snapshot before migrations or other risky changes.
-- The API VPS is temporary and is not treated as the persistent data-backup
-  target.
+- The active database is Docker PostgreSQL on the old VPS. It is persistent for
+  this recovery deployment but is not, by itself, a backup strategy.
+- When Neon compute is available, create a custom-format dump, back up the
+  provisional database, restore Neon into an isolated local database, and
+  verify it before switching the API `DATABASE_URL`.
+- Keep the provisional database until the restored database is accepted. The
+  new API VPS is not a database-backup target.
 - When the product moves to the consolidated paid-user VPS, introduce an
   encrypted recurring logical backup outside both the VPS and Neon, covering
   Better Auth and application schemas consistently.
@@ -105,11 +110,14 @@ Create concise runbooks for deploy failure, database unavailable, full disk, exp
 
 Automated tests cover health behavior, dependency timeout, API request-ID
 propagation, production monitoring configuration, Sentry event sanitization,
-API exception filtering, and web error-boundary capture. The remaining
-prototype operational acceptance is hosted Sentry activation and event review,
-certificate renewal, host/uptime alerts, and safe manual snapshots before risky
-database changes. The stronger backup standard remains deferred until recurring
-backups and restore can be measured on the consolidated host.
+API exception filtering, and web error-boundary capture. Hosted Sentry setup and
+web failure notification have been verified. The remaining Sentry acceptance
+item is one controlled API `500` with source mapping, release/request-ID
+metadata, privacy, and email delivery. Other remaining prototype operational
+acceptance includes certificate renewal, host/uptime alerts, and safe manual
+snapshots before risky database changes. The stronger backup standard remains
+deferred until recurring backups and restore can be measured on the consolidated
+host.
 
 ## Future extensions and open questions
 

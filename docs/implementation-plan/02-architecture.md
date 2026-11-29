@@ -2,7 +2,7 @@
 
 ## Purpose and recommendation
 
-Use a TypeScript monorepo containing a Next.js App Router web application and a NestJS modular-monolith API, backed by one PostgreSQL database. The closed beta deploys Next.js on Vercel, the Dockerized API behind Nginx on an Oracle Cloud VPS, and PostgreSQL on Neon. This is simpler to develop and operate than microservices while keeping browser, API, and database boundaries explicit.
+Use a TypeScript monorepo containing a Next.js App Router web application and a NestJS modular-monolith API, backed by one PostgreSQL database. The current recovery deployment runs Next.js on Vercel, the Dockerized API on a dedicated Oracle Cloud VPS, and a provisional Docker PostgreSQL database on the old Oracle Cloud VPS. This keeps the API and database on the same private Oracle network while Neon is unavailable.
 
 ## Current repository layout
 
@@ -26,14 +26,19 @@ Browser
   ▼
 Vercel Next.js ── same-origin /api rewrite ──► api.kinetiq.reyslash.com
                                                    │
-                                              Nginx on Oracle VPS
+                                      Nginx on the old Oracle VPS
                                                    │
-                                                NestJS API
+                                      NestJS API on the new Oracle VPS
                                                    │
                                                  Prisma
                                                    │
-                                             Neon PostgreSQL
+                                   Docker PostgreSQL on the old Oracle VPS
 ```
+
+Neon PostgreSQL remains the recovery source. After its quota is available,
+create a logical dump, restore it into an isolated local PostgreSQL database,
+verify the data, and switch the API only after validation. Do not remove the
+provisional database before that verification.
 
 Browser calls remain same-origin through the Vercel `/api` rewrite, while the
 server-only `API_PROXY_URL` identifies the Oracle API origin. The API hostname

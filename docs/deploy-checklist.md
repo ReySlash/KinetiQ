@@ -4,9 +4,12 @@ This checklist tracks the deployed closed-beta baseline and the operator-side
 verification and hardening that still remain:
 
 - Web application: `https://kinetiq.reyslash.com`, hosted on Vercel
-- API: `https://api.kinetiq.reyslash.com`, hosted in Docker on Oracle Cloud
-- Database: Neon PostgreSQL
-- API entry point: Nginx on the Oracle VPS
+- API: `https://api.kinetiq.reyslash.com`, hosted in Docker on the new Oracle VPS
+- Database: Docker PostgreSQL on the old Oracle VPS (provisional recovery database)
+- API entry point: Nginx on the old Oracle VPS, proxying privately to the new API VPS
+- Private network: old VPS `10.0.0.102` → new API VPS `10.0.0.216:3000` and
+  new API VPS → old VPS `10.0.0.102:5432`
+- Neon PostgreSQL: quota-blocked source database awaiting dump and restoration
 - Browser API access: same-origin `/api` requests rewritten by Next.js/Vercel
   to the API hostname
 - Signup: open, with email verification required
@@ -16,12 +19,14 @@ verification and hardening that still remain:
 
 ## First-beta scope
 
-The closed-beta baseline uses Vercel for the production web runtime and a
-separate, right-sized API image on Oracle. The repository retains the web image
+The current recovery baseline uses Vercel for the production web runtime, a
+separate API VPS on Oracle, and a Docker PostgreSQL database on the old VPS.
+The repository retains the web image
 and Compose service for production-build validation and possible future
 self-hosting; they do not describe the current Vercel runtime. Browser calls
-stay same-origin through the Vercel rewrite, while Nginx terminates HTTPS for
-the API hostname.
+stay same-origin through the Vercel rewrite, while Nginx on the old VPS
+terminates HTTPS for the API hostname. The API and database ports are private-
+peer-only; the old VPS remains the public API edge.
 
 External provisioning remains operator-owned: Vercel, Oracle VPS, DNS, Neon,
 Resend, certificates, firewall rules, and branch protection. The unchecked
@@ -51,7 +56,8 @@ acceptance gate.
 
 - [x] Configure `kinetiq.reyslash.com` for the Vercel web deployment.
 - [x] Configure `api.kinetiq.reyslash.com` for the Oracle API deployment.
-- [x] Provision the Oracle Cloud VPS for the API.
+- [x] Provision the new Oracle Cloud VPS for the API.
+- [x] Provision the old Oracle Cloud VPS as the temporary PostgreSQL host.
 - [x] Deploy the production web application on Vercel.
 - [ ] Restrict SSH access to approved operator addresses.
 - [ ] Expose only ports 80, 443, and restricted SSH.
@@ -59,23 +65,22 @@ acceptance gate.
 - [x] Install and configure Nginx for the API hostname.
 - [x] Redirect API HTTP traffic to HTTPS.
 - [x] Add the Vercel/Next.js rewrite from same-origin `/api` to the API host.
-- [ ] Synchronize the checked-in Nginx template with the working production
-      API-host configuration; the repository file still describes the earlier
-      single-host web/API layout.
+- [x] Configure the active old-VPS Nginx proxy to forward privately to the new
+      API VPS.
 - [x] Configure host, client IP, forwarding, protocol, and request-ID headers.
 - [x] Configure upload-size limits and proxy timeouts.
 - [x] Configure appropriate security headers.
 - [x] Configure basic request limiting.
 - [x] Issue TLS certificates for the deployed web and API origins.
 - [ ] Test certificate renewal with `certbot renew --dry-run`.
-- [ ] Test Nginx configuration validation and reload.
+- [x] Test Nginx configuration validation and reload after the VPS split.
 
 ## Production environment and secrets
 
 - [x] Set `NODE_ENV=production` for the deployed API.
 - [x] Set the API `PORT`.
 - [x] Set `WEB_ORIGIN=https://kinetiq.reyslash.com`.
-- [x] Set the production Neon `DATABASE_URL`.
+- [x] Set the active PostgreSQL `DATABASE_URL` on the new API VPS.
 - [x] Set `BETTER_AUTH_URL=https://kinetiq.reyslash.com` so generated auth
       links and browser auth requests use the public same-origin route.
 - [ ] Generate a high-entropy `BETTER_AUTH_SECRET` of at least 32 characters.
@@ -84,11 +89,11 @@ acceptance gate.
 - [x] Set `NEXT_PUBLIC_API_URL=https://kinetiq.reyslash.com`.
 - [x] Set `NEXT_PUBLIC_SITE_URL=https://kinetiq.reyslash.com`.
 - [x] Set server-only `API_PROXY_URL=https://api.kinetiq.reyslash.com` on Vercel.
-- [ ] Set the `kinetiq-web` `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`,
+- [x] Set the `kinetiq-web` `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`,
       `SENTRY_ORG`, and `SENTRY_PROJECT=kinetiq-web` in Vercel Production.
-- [ ] Set the `kinetiq-api` `SENTRY_DSN` and reviewed `COMMIT_SHA` in the API
+- [x] Set the `kinetiq-api` `SENTRY_DSN` and reviewed `COMMIT_SHA` in the API
       runtime environment.
-- [ ] Provide the API source-map upload token only through the Docker BuildKit
+- [x] Provide the API source-map upload token only through the Docker BuildKit
       secret, with `SENTRY_ORG` and `SENTRY_PROJECT=kinetiq-api` as build inputs.
 - [ ] Store production secrets outside Git.
 - [ ] Keep production, test, and local credentials completely separate.
@@ -145,13 +150,21 @@ acceptance gate.
 - [ ] Confirm that logs exclude passwords, tokens, cookies, reset URLs, notes,
       and full workout-performance payloads.
 
-## Database initialization and migration
+## Database initialization, migration, and recovery
 
-- [x] Provision a dedicated Neon production database or branch.
-- [ ] Require TLS for the database connection.
+- [x] Provision the persistent Docker PostgreSQL database on the old Oracle VPS.
+- [x] Restrict PostgreSQL access to the new API VPS private address.
+- [x] Apply Prisma migrations to the provisional database.
+- [x] Run and verify the reviewed reference-data seed.
+- [x] Test API readiness against the provisional database.
+- [ ] Require TLS for the database connection before treating the VPS database
+      as a long-term production replacement.
 - [ ] Use a least-privileged production database role.
-- [ ] Review Neon connection pooling and connection limits.
-- [ ] Test `prisma migrate deploy` against a production-like database.
+- [ ] Dump Neon when its compute quota becomes available.
+- [ ] Restore the Neon dump into an isolated local database and verify it.
+- [ ] Switch the API from the provisional database only after verification.
+- [ ] Keep the provisional database until the restored database is accepted.
+- [ ] Review connection pooling and connection limits for the restored database.
 - [ ] Do not use `migrate dev`, reset commands, or destructive seed behavior in
       production.
 - [ ] Verify that the production reference seed is idempotent and safe.
@@ -203,13 +216,14 @@ acceptance gate.
 - [x] Identify monitored releases by deployed Git SHA.
 - [x] Upload private source maps during production builds and exclude upload
       credentials and source maps from runtime artifacts.
-- [ ] Create the Sentry organization and `kinetiq-web`/`kinetiq-api` projects.
-- [ ] Configure email alerts for new and regressed production issues.
-- [ ] Enable Sentry free-tier quota notifications.
-- [ ] Exclude development, preview, browser-extension, and localhost events in
+- [x] Create the Sentry organization and `kinetiq-web`/`kinetiq-api` projects.
+- [x] Configure email alerts for new and regressed production issues.
+- [x] Enable Sentry free-tier quota notifications.
+- [x] Exclude development, preview, browser-extension, and localhost events in
       the hosted Sentry projects.
-- [ ] Verify one controlled web error and one controlled API `500`, including
-      source mapping, release/request-ID metadata, privacy, and email delivery.
+- [x] Verify a production web failure is captured and emailed by Sentry.
+- [ ] Verify one controlled API `500`, including source mapping,
+      release/request-ID metadata, privacy, and email delivery.
 - [ ] Configure email alerts for API and web readiness failures.
 - [ ] Configure an alert for elevated HTTP 5xx rates.
 - [ ] Configure an alert for container restart loops.
