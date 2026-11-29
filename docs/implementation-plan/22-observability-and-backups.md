@@ -63,9 +63,14 @@ sent. Sentry transport failures must not affect application responses.
 
 Production releases use the reviewed Git SHA and upload private source maps at
 build time. Source-map credentials are build-only and must not enter runtime
-artifacts. Creating the hosted organization/projects, enabling new/regressed
-issue email alerts and quota notifications, and verifying one controlled web
-and API event remain operator acceptance steps.
+artifacts. Hosted organization/projects, quota notifications, new/regressed
+issue email alerts, and controlled web/API event capture have been verified.
+API source-map resolution remains open: the runtime release mismatch was fixed
+and the latest controlled event reached release `1aabd1064a3f`, but Sentry
+currently shows no source-map uploads for that release and still displays
+compiled JavaScript frames. Diagnose the CI upload/matching step, then trigger
+another API failure and confirm that Sentry resolves the frame to repository
+TypeScript.
 
 ## Backup strategy
 
@@ -112,10 +117,12 @@ Automated tests cover health behavior, dependency timeout, API request-ID
 propagation, production monitoring configuration, Sentry event sanitization,
 API exception filtering, and web error-boundary capture. Hosted Sentry setup and
 web failure notification have been verified. A controlled production API `500`
-has also been captured with the deployed release, route/status, request ID, and
-sanitized error content. The remaining API Sentry acceptance is source-map
-resolution to repository TypeScript; new-issue email delivery has now been
-verified. Other
+has also been captured with the route/status, request ID, and sanitized error
+content, and the API recovered after PostgreSQL was restarted. The event was
+grouped into the existing issue, so this test confirmed capture rather than a
+new email notification. New-issue email delivery was verified separately. The
+remaining API Sentry acceptance is source-map resolution to repository
+TypeScript after the runtime release mismatch is corrected. Other
 remaining prototype operational acceptance includes certificate renewal,
 host/uptime alerts, and safe manual snapshots before risky database changes.
 The stronger backup standard remains deferred until recurring backups and

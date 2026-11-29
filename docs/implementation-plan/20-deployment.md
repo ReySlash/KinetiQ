@@ -62,7 +62,9 @@ readiness health checks.
 
 Build from a reviewed Git SHA and set `COMMIT_SHA` plus the `kinetiq-api`
 `SENTRY_DSN` in runtime configuration. API production startup fails when either
-value is absent. Do not
+value is absent. The runtime value must match the immutable image tag; a stale
+`COMMIT_SHA` in the VPS `.env` can override the image value and prevent Sentry
+from matching uploaded source maps. Do not
 make long-lived edits directly on the VPS. If an emergency change occurs there,
 commit it and merge it back through `main` and `dev` immediately so Git remains
 authoritative.
@@ -77,7 +79,10 @@ Docker Hub, and deploys it to the new API VPS. Supply
 `SENTRY_AUTH_TOKEN` through the declared Docker BuildKit secret and provide
 `SENTRY_ORG`; do not place the upload token in a build argument, runtime image,
 or production environment file. The build removes source maps before creating
-the runtime image.
+the runtime image. After deployment, verify that the running container release
+matches the image SHA before validating source-map resolution in Sentry.
+The production Compose definition sets `COMMIT_SHA` from `IMAGE_TAG`, keeping
+the image tag authoritative even when the VPS `.env` contains an older value.
 
 ## Database and migrations
 

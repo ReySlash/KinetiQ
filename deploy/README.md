@@ -68,7 +68,17 @@ the reviewed SHA on the new API VPS. The VPS stores its runtime `.env` outside
 the repository at `/home/ubuntu/kinetiq-api/.env`; the workflow must never
 upload or overwrite that file.
 
+`deploy/api.compose.yml` sets the runtime `COMMIT_SHA` from `IMAGE_TAG`, so the
+immutable image tag remains authoritative even if the VPS `.env` contains a
+stale value. This keeps the Sentry release aligned with the code that is
+actually running.
+
 Configure these GitHub Actions secrets before merging the deployment workflow:
+
+`SENTRY_AUTH_TOKEN` and `SENTRY_ORG` must be configured in the protected
+`production` environment used by the `build-and-push` job. The workflow fails
+before building if either value is missing. The API build stage is intentionally
+uncached so a previous Docker layer cannot skip the source-map upload.
 
 - `DOCKERHUB_USERNAME`
 - `DOCKERHUB_TOKEN` (a Docker Hub access token, never a password)
