@@ -47,7 +47,7 @@ When documents disagree, the more specific feature document wins. Changes that a
 | [17](17-api-design.md)                            | REST conventions and contracts                            | MVP                                             |
 | [18](18-frontend-architecture.md)                 | Next.js pages, state, forms, accessibility                | MVP                                             |
 | [19](19-database-and-prisma.md)                   | PostgreSQL/Prisma constraints and migrations              | MVP                                             |
-| [20](20-deployment.md)                            | Vercel web, Oracle API, Neon, CI, rollback                 | Repository baseline; external gates pending     |
+| [20](20-deployment.md)                            | Vercel web, two Oracle VPSs, PostgreSQL, CI, rollback     | Recovery topology active; Neon restoration pending |
 | [21](21-security.md)                              | Threat controls and privacy                               | MVP                                             |
 | [22](22-observability-and-backups.md)             | Logs, health, errors, backups, and restore policy         | Sentry baseline implemented; external activation pending; recurring backup/restore deferred |
 | [23](23-release-plan.md)                          | Small release sequence                                    | Governing                                       |
@@ -58,7 +58,7 @@ When documents disagree, the more specific feature document wins. Changes that a
 
 ## First production MVP boundary
 
-The MVP includes seeded, read-only muscle data; admin-managed global exercises; tracked optimized WebP assets and optional approved remote image URLs; muscle assignments; capability and demand profiles; exercise search/filtering; Better Auth; user-owned routines; reusable and adopted training programs; routine exercise prescriptions; duplication; WorkoutSession performance records; initial explainable analytics; responsive UI; automated backend/frontend tests; a Vercel-hosted web application; and a Dockerized API on Oracle Cloud backed by Neon PostgreSQL.
+The MVP includes seeded, read-only muscle data; admin-managed global exercises; tracked optimized WebP assets and optional approved remote image URLs; muscle assignments; capability and demand profiles; exercise search/filtering; Better Auth; user-owned routines; reusable and adopted training programs; routine exercise prescriptions; duplication; WorkoutSession performance records; initial explainable analytics; responsive UI; automated backend/frontend tests; a Vercel-hosted web application; and a Dockerized API on Oracle Cloud backed by PostgreSQL. The current recovery deployment uses Docker PostgreSQL on the old Oracle VPS while Neon restoration is pending.
 
 The MVP explicitly excludes image uploads and image-management workflows, named weekdays, scheduled calendar dates, calendar synchronization, progression recommendations, recovery/fatigue check-ins, AI, nutrition, payments, social features, coach organizations, sport-specific exercise mappings, user-created exercises, and multi-file exercise media.
 

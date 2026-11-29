@@ -1,13 +1,29 @@
 # Closed-beta deployment runbook
 
-## Current production topology
+## Current recovery topology
 
 KinetiQ's closed beta uses:
 
 - `https://kinetiq.reyslash.com`: Next.js frontend hosted by Vercel;
-- `https://api.kinetiq.reyslash.com`: Dockerized NestJS API on Oracle Cloud;
-- Neon PostgreSQL as the production database;
-- Nginx and Certbot on the VPS for the API hostname.
+- `https://api.kinetiq.reyslash.com`: Dockerized NestJS API on the new Oracle
+  VPS;
+- Nginx and Certbot on the old Oracle VPS as the public API entry point;
+- Docker PostgreSQL on the old Oracle VPS as the provisional database;
+- Neon PostgreSQL as the source database to restore when its quota is available.
+
+The current private network is:
+
+```text
+Vercel frontend
+  └─ HTTPS → old VPS Nginx
+                └─ private → new VPS API:3000
+                                  └─ private → old VPS PostgreSQL:5432
+```
+
+The old VPS private address is `10.0.0.102`; the new API VPS private address
+is `10.0.0.216`. Oracle Security List rules and host iptables restrict the
+database and API ports to those private peers. The public API hostname remains
+served by the old VPS Nginx.
 
 The browser calls same-origin `/api`. Vercel executes the rewrite configured in
 `apps/web/next.config.ts` and forwards the request to the server-only
@@ -37,7 +53,8 @@ is an outstanding repository task.
    - `SENTRY_ORG`
    - `SENTRY_PROJECT=kinetiq-web`
 4. On the VPS, fetch and check out the same reviewed SHA.
-5. Apply Prisma migrations to Neon with production credentials.
+5. Apply Prisma migrations to the active PostgreSQL database with production
+   credentials.
 6. Export the API source-map build credentials, then build and restart the API
    image with `COMMIT_SHA` set to that SHA and the `kinetiq-api` runtime DSN.
 7. Verify private-container and public HTTPS health endpoints.
@@ -47,22 +64,25 @@ is an outstanding repository task.
 The API deployment workflow is defined in `.github/workflows/deploy-api.yml`.
 It runs only for reviewed commits pushed to `main`, builds the API image in
 GitHub Actions, pushes immutable SHA and `main` tags to Docker Hub, and pulls
-the reviewed SHA on the API VPS. The VPS stores its runtime `.env` outside the
-repository at `/home/ubuntu/kinetiq-api/.env`; the workflow must never upload
-or overwrite that file.
+the reviewed SHA on the new API VPS. The VPS stores its runtime `.env` outside
+the repository at `/home/ubuntu/kinetiq-api/.env`; the workflow must never
+upload or overwrite that file.
 
 Configure these GitHub Actions secrets before merging the deployment workflow:
 
 - `DOCKERHUB_USERNAME`
 - `DOCKERHUB_TOKEN` (a Docker Hub access token, never a password)
+- `SENTRY_AUTH_TOKEN` (source-map upload scope)
+- `SENTRY_ORG`
 - `VPS_HOST`
 - `VPS_USER`
 - `VPS_SSH_KEY`
 
-Create `/home/ubuntu/kinetiq-api/.env` on the VPS from the reviewed production
-configuration before the first deployment. Restrict the API VPS firewall so
-port `3000` accepts traffic only from the old VPS private address; the old
-VPS Nginx remains the public HTTPS entry point.
+Create `/home/ubuntu/kinetiq-api/.env` on the new API VPS from the reviewed
+production configuration before deployment. Its `DATABASE_URL` currently
+points to the Docker PostgreSQL service on the old VPS. Restrict API port
+`3000` to the old VPS private address; the old VPS Nginx remains the public
+HTTPS entry point.
 
 Never deploy an arbitrary working tree or edit `main` directly on the VPS.
 Production fixes made during an incident must be committed, pushed, reviewed,
@@ -70,10 +90,11 @@ and merged back into `dev` so Git remains authoritative.
 
 ## API host configuration
 
-Keep the API container bound to loopback and expose only restricted SSH, 80,
-and 443 through the Oracle firewall. Nginx terminates HTTPS for
-`api.kinetiq.reyslash.com`, forwards request IDs and standard proxy headers,
-and applies request-size, timeout, security-header, and rate-limit policy.
+The API container runs on the new VPS and listens on port `3000`. Oracle and
+host firewall rules allow that port only from the old VPS private address.
+Nginx on the old VPS terminates HTTPS for `api.kinetiq.reyslash.com`, proxies
+to `10.0.0.216:3000`, forwards request IDs and standard proxy headers, and
+applies request-size, timeout, security-header, and rate-limit policy.
 
 Validate changes before reload:
 
@@ -86,7 +107,7 @@ sudo certbot renew --dry-run
 ## Production configuration
 
 Keep production values outside Git. The VPS API requires `NODE_ENV`, `PORT`,
-`WEB_ORIGIN`, Neon `DATABASE_URL`, `BETTER_AUTH_URL`, a high-entropy
+`WEB_ORIGIN`, the active PostgreSQL `DATABASE_URL`, `BETTER_AUTH_URL`, a high-entropy
 `BETTER_AUTH_SECRET`, Resend configuration, and `COMMIT_SHA`. Vercel owns the
 web variables listed above. The API also requires `SENTRY_DSN` at runtime.
 Production, CI, and local credentials must remain separate.
@@ -97,10 +118,25 @@ metadata. The token is not a runtime environment variable and must not be stored
 in `deploy/production.env`. Monitoring is disabled for local, test, CI, and
 preview execution.
 
-## Database migrations
+## Database migrations and recovery
 
-Use a dedicated Neon production database with TLS and a least-privileged role.
-Enable and verify Neon automated backups/PITR. From the reviewed checkout, run:
+The current active database is the persistent Docker PostgreSQL service on the
+old Oracle VPS. It has been migrated and seeded with the reviewed KinetiQ
+schema and reference data. Neon is temporarily unavailable because its free
+compute quota was exhausted; it remains the production source to dump when the
+quota resets.
+
+When Neon is available again:
+
+1. Create a custom-format logical dump from Neon.
+2. Back up the provisional PostgreSQL database.
+3. Restore Neon into a separate local database on the old VPS.
+4. Verify schema, row counts, authentication data, reference data, routines,
+   programs, and representative API reads.
+5. Switch the API `DATABASE_URL` only after verification.
+6. Keep the provisional database until the restored database is accepted.
+
+For the active database, run from the reviewed checkout:
 
 ```sh
 pnpm install --frozen-lockfile

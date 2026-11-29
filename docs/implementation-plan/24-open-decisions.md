@@ -23,8 +23,8 @@ Record choices that materially affect implementation. Resolve a decision just be
 | Ownership                               | Constrain database queries by ID and authenticated owner ID                                                                                                                                                            | Prevent IDOR and existence leaks                                                                                                |
 | Analytics persistence                   | Raw history stored; derived/heuristic metrics computed initially                                                                                                                                                       | Explainable and avoids stale aggregates                                                                                         |
 | Production media                        | Tracked static WebP assets for the beta; managed provider and upload architecture deferred                                                                                                                             | Keeps the first deployment reproducible while leaving later media delivery provider-neutral                                     |
-| Closed-beta topology                    | Next.js on Vercel, Dockerized NestJS behind Nginx on Oracle Cloud, and Neon PostgreSQL; browser `/api` calls use a Vercel rewrite to the API hostname                                                                  | Separates the independently hosted web and API while preserving same-origin browser requests                                    |
-| First-beta release process              | Vercel deploys reviewed `main`; the API is manually built on the VPS from the same reviewed SHA; no image registry or automated API deployment yet                                                                    | Keeps the first release traceable without premature deployment orchestration                                                     |
+| Closed-beta topology                    | Next.js on Vercel, Nginx on the old Oracle VPS, Dockerized NestJS on the new Oracle VPS, and Docker PostgreSQL on the old Oracle VPS; browser `/api` calls use a Vercel rewrite to the API hostname | Separates the web, API, and database responsibilities while keeping the private API/database hops inside the Oracle network |
+| First-beta release process              | Vercel deploys reviewed `main`; GitHub Actions builds and pushes the immutable API image to Docker Hub, then deploys it to the new API VPS; runtime configuration remains on the VPS | Keeps releases traceable while avoiding builds on the constrained database/legacy VPS |
 | Production error monitoring             | Hosted Sentry free tier with separate `kinetiq-web` and `kinetiq-api` projects; production-only errors, private source maps, release SHA, strict metadata allowlist, and no tracing/replay/user identity/request contents | Provides actionable stack traces for a small beta without widening the application data collected by monitoring                  |
 | Muscle involvement scale                | Store and validate integers 0–5; warn on usually-unnecessary zero assignments                                                                                                                                          | Matches the project-wide required scale while preserving explicit “negligible” meaning                                          |
 | Training Programs backend architecture  | Pilot lean Clean Architecture/DDD layers inside one vertical feature module; leave existing modules unchanged                                                                                                          | Tests architectural value on a rule-bearing aggregate without authorizing a repository-wide rewrite                             |
@@ -116,22 +116,26 @@ Decide 1:1 versus 4:3 source/crop, provider transformation parameters, browser f
 
 ### Production PostgreSQL location
 
-**Decision:** Neon PostgreSQL. Provider backup/PITR verification and a later
-independent logical-backup procedure remain operational follow-up work.
+**Decision:** The current recovery deployment uses Docker PostgreSQL on the old
+Oracle VPS because Neon exhausted its free compute quota. Neon remains the
+source database to dump; restore it into an isolated local database, verify it,
+and switch only after the application data is confirmed. Provider backup/PITR
+and an independent logical-backup procedure remain follow-up work.
 
 ### Domain and topology
 
 **Decision:** `https://kinetiq.reyslash.com` is the Vercel-hosted frontend and
-`https://api.kinetiq.reyslash.com` is the Oracle-hosted API. Browser code calls
-same-origin `/api`; Vercel rewrites those requests to the API hostname. Nginx
-terminates API HTTPS and proxies to the loopback-bound NestJS container.
+`https://api.kinetiq.reyslash.com` is the public API origin. Nginx on the old
+Oracle VPS terminates API HTTPS and proxies privately to the NestJS container on
+the new Oracle VPS. The API connects privately to Docker PostgreSQL on the old
+VPS; the API and database ports are not public services.
 
 ### Build and release topology
 
 **Decision:** CI builds both production images for validation. Vercel is the
-production web runtime. The first-beta API is built manually on the Oracle VPS
-from a reviewed Git SHA; a registry and automated API deployment remain
-deferred.
+production web runtime. GitHub Actions builds the reviewed `main` SHA, pushes
+the API image to Docker Hub, and deploys that immutable image to the new API
+VPS. The API runtime `.env` is managed on the VPS and is not uploaded by CI.
 
 ## Remaining operational decisions after beta launch
 

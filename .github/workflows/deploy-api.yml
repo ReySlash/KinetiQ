@@ -46,6 +46,11 @@ jobs:
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/kinetiq-api:main
           build-args: |
             COMMIT_SHA=${{ github.sha }}
+            SENTRY_ORG=${{ secrets.SENTRY_ORG }}
+            SENTRY_PROJECT=kinetiq-api
+            UPLOAD_SENTRY_SOURCEMAPS=true
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
 
   deploy:
     needs: build-and-push

@@ -1,22 +1,29 @@
 # Deployment
 
-## Documented closed-beta architecture
+## Current recovery architecture
 
-The planned closed-beta topology has three independently operated services:
+The current recovery topology has three independently operated tiers, with the
+API and database split across two Oracle VPSs:
 
 ```text
 Browser
   └─ https://kinetiq.reyslash.com (Vercel / Next.js)
        └─ /api rewrite
-            └─ https://api.kinetiq.reyslash.com (Nginx / Oracle VPS)
-                 └─ Dockerized NestJS API
-                      └─ Neon PostgreSQL over TLS
+            └─ https://api.kinetiq.reyslash.com (Nginx / old Oracle VPS)
+                 └─ private → Dockerized NestJS API / new Oracle VPS
+                              └─ private → Docker PostgreSQL / old Oracle VPS
 ```
 
 Vercel is the only web host. Oracle runs the API container, not the production
-Next.js frontend. Nginx and Certbot terminate HTTPS for the API hostname. The
-API binds to loopback on the VPS; only restricted SSH, 80, and 443 should be
-publicly reachable.
+Next.js frontend. Nginx and Certbot on the old VPS terminate HTTPS for the API
+hostname and proxy to the new API VPS at `10.0.0.216:3000`. PostgreSQL runs in
+a persistent Docker container on the old VPS at `10.0.0.102:5432`. Oracle
+Security List and host firewall rules restrict both private ports to the
+corresponding peer; the database is not publicly exposed.
+
+Neon remains the source database for the recovery migration. It is currently
+quota-blocked, so it must be dumped and restored into an isolated local
+database before replacing the provisional PostgreSQL database.
 
 The API hostname is intentionally reachable because Vercel must reach it and
 public reference endpoints are supported. CORS and origin checks protect
@@ -64,7 +71,9 @@ The production Compose file remains useful for API deployment, local image
 validation, and a possible future self-hosted frontend. The current Vercel beta
 does not run its web service on Oracle.
 
-Production API builds upload private source maps to `kinetiq-api`. Supply
+Production API builds upload private source maps to `kinetiq-api`. The GitHub
+Actions workflow builds the reviewed `main` SHA, pushes the immutable image to
+Docker Hub, and deploys it to the new API VPS. Supply
 `SENTRY_AUTH_TOKEN` through the declared Docker BuildKit secret and provide
 `SENTRY_ORG`; do not place the upload token in a build argument, runtime image,
 or production environment file. The build removes source maps before creating
@@ -72,13 +81,16 @@ the runtime image.
 
 ## Database and migrations
 
-Neon is the production PostgreSQL provider. Use TLS, a least-privileged runtime
-role, and appropriate connection pooling. The current free-tier prototype uses
-one manually created Neon snapshot before risky changes; recurring provider
-backups/PITR and external logical backups are deferred until paid-user
-infrastructure is introduced. Apply existing migrations from the reviewed
-checkout with `prisma migrate deploy` before starting an API version that
-depends on them.
+The active recovery database is the persistent Docker PostgreSQL service on the
+old Oracle VPS. The new API VPS connects to it over the private Oracle network.
+It has been migrated and seeded with the reviewed KinetiQ schema and reference
+data. Use a least-privileged runtime role and record migration state.
+
+When Neon compute is available again, create a custom-format logical dump,
+back up the provisional database, restore Neon into a separate local database,
+and verify schema, authentication data, reference data, routines, programs,
+and representative API reads. Switch `DATABASE_URL` on the new API VPS only
+after verification, and retain the provisional database until acceptance.
 
 Never use `migrate dev`, reset commands, or destructive seed behavior in
 production. Reference-data initialization must be reviewed and idempotent.
@@ -92,11 +104,10 @@ security-header, and rate-limit policy. Validate Nginx before reload and test
 Certbot renewal periodically. Trust forwarded headers only from the local
 proxy path.
 
-The checked-in `deploy/nginx/kinetiq.conf` is a reference configuration for a
-single-host web/API deployment and is not automatically the active VPS file.
-The current beta topology remains Vercel web plus API-only VPS; reconcile the
-template with the installed host configuration during the deployment rehearsal
-before replacing any live Nginx file.
+The checked-in `deploy/nginx/kinetiq.conf` is a reference configuration; the
+active old-VPS Nginx configuration proxies to the new API VPS. Validate the
+installed configuration with `nginx -t` before reloads and keep the API port
+private to the old VPS.
 
 ## CI and release flow
 
@@ -111,12 +122,13 @@ Release flow:
 1. Validate work on `dev`.
 2. Merge through review into `main` after required checks pass.
 3. Let Vercel deploy the reviewed `main` commit.
-4. Check out the same SHA on the VPS, migrate Neon, and rebuild/restart the API.
+4. Let the deployment workflow pull the same SHA on the new API VPS and apply
+   migrations to the active PostgreSQL database.
 5. Verify private and public health endpoints.
 6. Run the HTTPS acceptance journey and record the release.
 
-Automated API deployment orchestration is deferred until the manual workflow
-is stable.
+The automated API deployment workflow is active; manual VPS changes are
+reserved for recovery and configuration tasks.
 
 ## Health, logs, and rollback
 
@@ -140,9 +152,8 @@ Basic Sentry error monitoring, new/regressed-issue email alerts, health checks,
 bounded logs, and application rollback remain part of the initial beta
 baseline. The current prototype has only a few
 testers, so automated database backups, isolated restore rehearsal, and formal
-RPO/RTO measurement are explicitly deferred. Take a manual Neon snapshot before
-Prisma migrations or other risky database changes and record that it is not a
-recurring backup guarantee. Revisit full database protection when the product
-moves to the planned consolidated Hostinger VPS for paid users. Off-host uptime
-and VPS resource monitoring, automated API deployment, and advanced operational
-dashboards remain deferred.
+RPO/RTO measurement are explicitly deferred. Back up the provisional Docker
+PostgreSQL database before the Neon restoration, and do not remove it until the
+restored database passes verification. Revisit full database protection when
+the product moves to durable paid-user infrastructure. Off-host uptime and VPS
+resource monitoring and advanced operational dashboards remain deferred.
