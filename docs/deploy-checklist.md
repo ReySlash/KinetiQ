@@ -222,8 +222,12 @@ acceptance gate.
 - [x] Exclude development, preview, browser-extension, and localhost events in
       the hosted Sentry projects.
 - [x] Verify a production web failure is captured and emailed by Sentry.
-- [ ] Verify one controlled API `500`, including source mapping,
-      release/request-ID metadata, privacy, and email delivery.
+- [x] Trigger a controlled production API `500` during a private database
+      availability test and confirm the event reaches `kinetiq-api` Sentry.
+- [x] Confirm the API event includes the deployed release, route, status,
+      request ID, and sanitized error content.
+- [ ] Confirm API source maps resolve the event to repository TypeScript and
+      confirm the API new-issue email delivery.
 - [ ] Configure email alerts for API and web readiness failures.
 - [ ] Configure an alert for elevated HTTP 5xx rates.
 - [ ] Configure an alert for container restart loops.

@@ -111,13 +111,14 @@ Create concise runbooks for deploy failure, database unavailable, full disk, exp
 Automated tests cover health behavior, dependency timeout, API request-ID
 propagation, production monitoring configuration, Sentry event sanitization,
 API exception filtering, and web error-boundary capture. Hosted Sentry setup and
-web failure notification have been verified. The remaining Sentry acceptance
-item is one controlled API `500` with source mapping, release/request-ID
-metadata, privacy, and email delivery. Other remaining prototype operational
-acceptance includes certificate renewal, host/uptime alerts, and safe manual
-snapshots before risky database changes. The stronger backup standard remains
-deferred until recurring backups and restore can be measured on the consolidated
-host.
+web failure notification have been verified. A controlled production API `500`
+has also been captured with the deployed release, route/status, request ID, and
+sanitized error content. The remaining API Sentry acceptance is source-map
+resolution to repository TypeScript and new-issue email delivery. Other
+remaining prototype operational acceptance includes certificate renewal,
+host/uptime alerts, and safe manual snapshots before risky database changes.
+The stronger backup standard remains deferred until recurring backups and
+restore can be measured on the consolidated host.
 
 ## Future extensions and open questions
 
