@@ -35,12 +35,27 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Validate API source-map upload configuration
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+        run: |
+          test -n "$SENTRY_AUTH_TOKEN" || {
+            echo "::error::SENTRY_AUTH_TOKEN is missing from the production environment secrets"
+            exit 1
+          }
+          test -n "$SENTRY_ORG" || {
+            echo "::error::SENTRY_ORG is missing from the production environment secrets"
+            exit 1
+          }
+
       - name: Build and push API image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/api/Dockerfile
           push: true
+          no-cache-filters: build
           tags: |
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/kinetiq-api:${{ github.sha }}
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/kinetiq-api:main

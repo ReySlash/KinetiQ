@@ -3,6 +3,10 @@ services:
     image: ${DOCKERHUB_IMAGE:?set DOCKERHUB_IMAGE}:${IMAGE_TAG:?set IMAGE_TAG}
     env_file:
       - ./.env
+    environment:
+      # The immutable image tag is the release actually being deployed. Keep
+      # it authoritative even if the VPS .env contains an older value.
+      COMMIT_SHA: ${IMAGE_TAG:?set IMAGE_TAG}
     ports:
       - "3000:3000"
     restart: unless-stopped

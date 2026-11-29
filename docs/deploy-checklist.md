@@ -91,8 +91,10 @@ acceptance gate.
 - [x] Set server-only `API_PROXY_URL=https://api.kinetiq.reyslash.com` on Vercel.
 - [x] Set the `kinetiq-web` `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`,
       `SENTRY_ORG`, and `SENTRY_PROJECT=kinetiq-web` in Vercel Production.
-- [x] Set the `kinetiq-api` `SENTRY_DSN` and reviewed `COMMIT_SHA` in the API
-      runtime environment.
+- [x] Set the `kinetiq-api` `SENTRY_DSN` in the API runtime environment.
+- [x] Ensure the API runtime `COMMIT_SHA` matches the immutable image Git SHA;
+      Compose now makes `IMAGE_TAG` authoritative, and the running container
+      reports `1aabd1064a3f`.
 - [x] Provide the API source-map upload token only through the Docker BuildKit
       secret, with `SENTRY_ORG` and `SENTRY_PROJECT=kinetiq-api` as build inputs.
 - [ ] Store production secrets outside Git.
@@ -224,10 +226,14 @@ acceptance gate.
 - [x] Verify a production web failure is captured and emailed by Sentry.
 - [x] Trigger a controlled production API `500` during a private database
       availability test and confirm the event reaches `kinetiq-api` Sentry.
-- [x] Confirm the API event includes the deployed release, route, status,
-      request ID, and sanitized error content.
+- [x] Confirm the API event includes a release, route, status, request ID, and
+      sanitized error content; release alignment with the deployed image remains
+      open because of the VPS override documented above.
 - [x] Confirm the API new-issue email delivery.
-- [ ] Confirm API source maps resolve the event to repository TypeScript.
+- [ ] Confirm API source maps resolve a new event to repository TypeScript.
+      Release alignment is now fixed, but Sentry currently shows no source-map
+      uploads for `1aabd1064a3f`; the latest event remains on compiled
+      JavaScript frames and needs a follow-up upload/matching fix.
 - [ ] Configure email alerts for API and web readiness failures.
 - [ ] Configure an alert for elevated HTTP 5xx rates.
 - [ ] Configure an alert for container restart loops.
@@ -344,8 +350,9 @@ baseline from the acceptance work that remains:
 - [x] Liveness and readiness probes work locally.
 - [x] Basic request-ID logs and application rollback documentation are
       implemented; Neon backups/PITR remain operator verification.
-- [ ] Hosted Sentry projects, source-map credentials, new/regressed-issue email
-      alerts, and controlled production-event verification are complete.
+- [x] Hosted Sentry projects, source-map credentials, new/regressed-issue email
+      alerts, and controlled production-event verification are complete, except
+      for API source-map resolution after the runtime release mismatch is fixed.
 - [ ] CI gates are required on `dev` and `main`.
 - [ ] The complete HTTPS acceptance journey passes.
 
