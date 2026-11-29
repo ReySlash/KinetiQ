@@ -72,6 +72,8 @@ Configure these GitHub Actions secrets before merging the deployment workflow:
 
 - `DOCKERHUB_USERNAME`
 - `DOCKERHUB_TOKEN` (a Docker Hub access token, never a password)
+- `SENTRY_AUTH_TOKEN` (source-map upload scope)
+- `SENTRY_ORG`
 - `VPS_HOST`
 - `VPS_USER`
 - `VPS_SSH_KEY`
