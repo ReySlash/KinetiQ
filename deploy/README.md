@@ -8,8 +8,10 @@ KinetiQ's closed beta uses:
 - `https://api.kinetiq.reyslash.com`: Dockerized NestJS API on the new Oracle
   VPS;
 - Nginx and Certbot on the old Oracle VPS as the public API entry point;
-- Docker PostgreSQL on the old Oracle VPS as the provisional database;
-- Neon PostgreSQL as the source database to restore when its quota is available.
+- Docker PostgreSQL on the old Oracle VPS, currently running the validated
+  restore of the Neon database;
+- the former provisional PostgreSQL container retained in a stopped state for
+  rollback.
 
 The current private network is:
 
@@ -130,21 +132,16 @@ preview execution.
 
 ## Database migrations and recovery
 
-The current active database is the persistent Docker PostgreSQL service on the
-old Oracle VPS. It has been migrated and seeded with the reviewed KinetiQ
-schema and reference data. Neon is temporarily unavailable because its free
-compute quota was exhausted; it remains the production source to dump when the
-quota resets.
+The current active database is the isolated Docker PostgreSQL restore of the
+Neon custom-format dump on the old Oracle VPS. It was restored into a named
+Docker volume, validated for schema and representative data, and verified by
+API readiness and public reference reads. The former provisional PostgreSQL
+container is stopped but retained for rollback; its data has not been deleted.
 
-When Neon is available again:
-
-1. Create a custom-format logical dump from Neon.
-2. Back up the provisional PostgreSQL database.
-3. Restore Neon into a separate local database on the old VPS.
-4. Verify schema, row counts, authentication data, reference data, routines,
-   programs, and representative API reads.
-5. Switch the API `DATABASE_URL` only after verification.
-6. Keep the provisional database until the restored database is accepted.
+The source dump is retained at `/home/ubuntu/backups/neon/` on the old VPS.
+The active API `DATABASE_URL` points to the restored database over the private
+network. Keep the provisional container and the pre-cutover API environment
+backup until the restored database has completed the acceptance period.
 
 For the active database, run from the reviewed checkout:
 

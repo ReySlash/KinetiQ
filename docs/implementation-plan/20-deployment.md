@@ -86,16 +86,17 @@ the image tag authoritative even when the VPS `.env` contains an older value.
 
 ## Database and migrations
 
-The active recovery database is the persistent Docker PostgreSQL service on the
-old Oracle VPS. The new API VPS connects to it over the private Oracle network.
-It has been migrated and seeded with the reviewed KinetiQ schema and reference
-data. Use a least-privileged runtime role and record migration state.
+The active recovery database is the isolated Docker PostgreSQL restore of the
+validated Neon custom-format dump on the old Oracle VPS. The new API VPS
+connects to it over the private Oracle network. The restore is held in a named
+Docker volume and has passed schema, data, readiness, and representative API
+read checks. The former provisional PostgreSQL container is stopped and
+retained for rollback; its data has not been deleted.
 
-When Neon compute is available again, create a custom-format logical dump,
-back up the provisional database, restore Neon into a separate local database,
-and verify schema, authentication data, reference data, routines, programs,
-and representative API reads. Switch `DATABASE_URL` on the new API VPS only
-after verification, and retain the provisional database until acceptance.
+The API `DATABASE_URL` was switched only after restore verification. Retain the
+provisional container and the pre-cutover API environment backup through the
+acceptance period, then define the long-term backup and restore policy before
+removing either rollback artifact.
 
 Never use `migrate dev`, reset commands, or destructive seed behavior in
 production. Reference-data initialization must be reviewed and idempotent.
@@ -157,8 +158,8 @@ Basic Sentry error monitoring, new/regressed-issue email alerts, health checks,
 bounded logs, and application rollback remain part of the initial beta
 baseline. The current prototype has only a few
 testers, so automated database backups, isolated restore rehearsal, and formal
-RPO/RTO measurement are explicitly deferred. Back up the provisional Docker
-PostgreSQL database before the Neon restoration, and do not remove it until the
-restored database passes verification. Revisit full database protection when
+RPO/RTO measurement are explicitly deferred. The Neon dump and restored Docker
+volume are retained locally, and the provisional Docker PostgreSQL database is
+stopped but available for rollback. Revisit full database protection when
 the product moves to durable paid-user infrastructure. Off-host uptime and VPS
 resource monitoring and advanced operational dashboards remain deferred.

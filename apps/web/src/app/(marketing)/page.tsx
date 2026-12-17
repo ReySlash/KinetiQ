@@ -73,7 +73,7 @@ export default function MarketingPage() {
       <MarketingHeader />
       <main id="main-content" tabIndex={-1} className="focus:outline-none">
         <section
-          id="about"
+          id="home"
           aria-labelledby="hero-title"
           className="scroll-mt-20"
         >

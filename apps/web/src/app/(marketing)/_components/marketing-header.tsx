@@ -3,10 +3,10 @@ import Link from "next/link";
 import StyledLink from "@/components/styled-link";
 
 const navigation = [
-  { href: "#exercises", label: "Exercises" },
-  { href: "#muscles", label: "Muscles" },
-  { href: "#programs", label: "Programs" },
-  { href: "#about", label: "About" },
+  { href: "/#home", label: "Home" },
+  { href: "/#exercises", label: "Exercises" },
+  { href: "/#programs", label: "Programs" },
+  { href: "/#progress", label: "Progress" },
 ] as const;
 
 export function MarketingHeader() {
@@ -25,12 +25,12 @@ export function MarketingHeader() {
           <ul className="flex items-center gap-8 text-sm text-muted-foreground">
             {navigation.map((item) => (
               <li key={item.href}>
-                <Link
+                <a
                   href={item.href}
                   className="rounded-sm transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
                 >
                   {item.label}
-                </Link>
+                </a>
               </li>
             ))}
           </ul>

@@ -5,11 +5,11 @@ verification and hardening that still remain:
 
 - Web application: `https://kinetiq.reyslash.com`, hosted on Vercel
 - API: `https://api.kinetiq.reyslash.com`, hosted in Docker on the new Oracle VPS
-- Database: Docker PostgreSQL on the old Oracle VPS (provisional recovery database)
+- Database: validated Neon dump restored to Docker PostgreSQL on the old Oracle VPS
 - API entry point: Nginx on the old Oracle VPS, proxying privately to the new API VPS
 - Private network: old VPS `10.0.0.102` → new API VPS `10.0.0.216:3000` and
   new API VPS → old VPS `10.0.0.102:5432`
-- Neon PostgreSQL: quota-blocked source database awaiting dump and restoration
+- Neon PostgreSQL: source database exported to the retained recovery dump
 - Browser API access: same-origin `/api` requests rewritten by Next.js/Vercel
   to the API hostname
 - Signup: open, with email verification required
@@ -80,7 +80,8 @@ acceptance gate.
 - [x] Set `NODE_ENV=production` for the deployed API.
 - [x] Set the API `PORT`.
 - [x] Set `WEB_ORIGIN=https://kinetiq.reyslash.com`.
-- [x] Set the active PostgreSQL `DATABASE_URL` on the new API VPS.
+- [x] Set the active PostgreSQL `DATABASE_URL` on the new API VPS to the
+      validated Neon restore.
 - [x] Set `BETTER_AUTH_URL=https://kinetiq.reyslash.com` so generated auth
       links and browser auth requests use the public same-origin route.
 - [ ] Generate a high-entropy `BETTER_AUTH_SECRET` of at least 32 characters.
@@ -154,18 +155,19 @@ acceptance gate.
 
 ## Database initialization, migration, and recovery
 
-- [x] Provision the persistent Docker PostgreSQL database on the old Oracle VPS.
+- [x] Provision the persistent Docker PostgreSQL restore on the old Oracle VPS.
 - [x] Restrict PostgreSQL access to the new API VPS private address.
-- [x] Apply Prisma migrations to the provisional database.
-- [x] Run and verify the reviewed reference-data seed.
-- [x] Test API readiness against the provisional database.
+- [x] Apply Prisma migrations to the recovery database where required.
+- [x] Validate the restored schema, migrations, authentication data, reference
+      data, routines, programs, sessions, and representative API reads.
+- [x] Test API readiness and public reference reads against the restored database.
 - [ ] Require TLS for the database connection before treating the VPS database
       as a long-term production replacement.
 - [ ] Use a least-privileged production database role.
-- [ ] Dump Neon when its compute quota becomes available.
-- [ ] Restore the Neon dump into an isolated local database and verify it.
-- [ ] Switch the API from the provisional database only after verification.
-- [ ] Keep the provisional database until the restored database is accepted.
+- [x] Dump Neon when its compute quota became available.
+- [x] Restore the Neon dump into an isolated local database and verify it.
+- [x] Switch the API from the provisional database only after verification.
+- [x] Stop and retain the provisional database for rollback during acceptance.
 - [ ] Review connection pooling and connection limits for the restored database.
 - [ ] Do not use `migrate dev`, reset commands, or destructive seed behavior in
       production.
