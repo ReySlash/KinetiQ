@@ -28,7 +28,7 @@ describe("MarketingHeader", () => {
 
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
       "href",
-      "/",
+      "/#home",
     );
     expect(
       navigation.querySelector('a[href="/#exercises"]'),
