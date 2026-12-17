@@ -6,8 +6,9 @@ A single developer needs enough signal to detect broken deployments and diagnose
 requests without operating a large observability platform. The current
 prototype baseline starts with API request logs, health checks, Vercel deployment
 visibility, bounded logs on two Oracle VPSs, production-only Sentry error
-monitoring, and a provisional Docker PostgreSQL database on the old VPS. Neon
-is the source database awaiting recovery from its quota limit. Recurring
+monitoring, and a validated Docker PostgreSQL restore of the Neon database on
+the old VPS. The former provisional PostgreSQL container is stopped and
+retained for rollback. Recurring
 off-provider backups, restore rehearsal, and formal RPO/RTO measurement are
 deferred until paid-user infrastructure is justified.
 
@@ -76,12 +77,12 @@ TypeScript.
 
 ### PostgreSQL — current prototype policy
 
-- The active database is Docker PostgreSQL on the old VPS. It is persistent for
-  this recovery deployment but is not, by itself, a backup strategy.
-- When Neon compute is available, create a custom-format dump, back up the
-  provisional database, restore Neon into an isolated local database, and
-  verify it before switching the API `DATABASE_URL`.
-- Keep the provisional database until the restored database is accepted. The
+- The active database is an isolated Docker PostgreSQL restore of the Neon
+  custom-format dump on the old VPS. It is persistent for this recovery
+  deployment but is not, by itself, a backup strategy.
+- The restore was validated before switching the API `DATABASE_URL`; the dump
+  and named Docker volume are retained locally.
+- The former provisional database is stopped but retained for rollback. The
   new API VPS is not a database-backup target.
 - When the product moves to the consolidated paid-user VPS, introduce an
   encrypted recurring logical backup outside both the VPS and Neon, covering
